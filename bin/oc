@@ -12,7 +12,7 @@
 #
 # Roles differ in model and in whether the run may write:
 #   scout   read-only, cheap model, permissions auto-approved
-#   review  read-only, better model, permissions auto-approved
+#   review  read-only, permissions auto-approved (point at a stronger model)
 #   edit    may write, cheap model, permissions NOT auto-approved
 #
 # Configure in ~/.config/oc-agent/config (see config.example).
