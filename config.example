@@ -1,0 +1,23 @@
+# oc-agent configuration.
+#
+# Copy to ~/.config/oc-agent/config and edit. It is sourced as shell, so
+# anything valid in bash works. Every value here is also settable as an
+# environment variable, which wins over the file for a single run.
+
+# Models per role. Run `opencode models` to see what your account can reach.
+# The defaults assume a free tier for the two cheap roles.
+OC_MODEL_SCOUT=opencode/deepseek-v4-flash-free
+OC_MODEL_REVIEW=opencode/deepseek-v4-pro
+# Editing defaults to the scout model. Raise it if the cheap model keeps
+# getting your refactors wrong.
+# OC_MODEL_EDIT=opencode/deepseek-v4-pro
+
+# Seconds before a run is killed. A search wants far less than this; a
+# multi-file refactor can want more.
+OC_TIMEOUT=600
+
+# Where run logs are kept. One file per run, printed on failure.
+# OC_LOG_DIR=$HOME/.cache/oc-agent
+
+# The opencode executable, if it is not plain `opencode` on PATH.
+# OC_BIN=/opt/opencode/bin/opencode

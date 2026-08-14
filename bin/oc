@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# oc -- run an opencode subagent and print a compact result.
+#
+# Coding agents fan out to subagents for search, review and mechanical edits.
+# When those subagents run on the same model as the main session, the fan-out
+# multiplies the bill. This runs them on opencode instead, which bills
+# separately and is free at the tier most of this work needs.
+#
+#   oc scout  <dir> "find every call site of parseConfig"
+#   oc review <dir> "review the staged diff for correctness bugs"
+#   oc edit   <dir> "rename fooBar to foo_bar across src/"
+#
+# Roles differ in model and in whether the run may write:
+#   scout   read-only, cheap model, permissions auto-approved
+#   review  read-only, better model, permissions auto-approved
+#   edit    may write, cheap model, permissions NOT auto-approved
+#
+# Configure in ~/.config/oc-agent/config (see config.example).
+#
+# Copyright (C) 2026 oc-agent contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+set -euo pipefail
+
+readonly OC_AGENT_VERSION="1.0.0"
+
+config_file="${OC_AGENT_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/oc-agent/config}"
+# shellcheck disable=SC1090
+[ -f "$config_file" ] && . "$config_file"
+
+: "${OC_MODEL_SCOUT:=opencode/deepseek-v4-flash-free}"
+: "${OC_MODEL_REVIEW:=opencode/deepseek-v4-pro}"
+: "${OC_MODEL_EDIT:=$OC_MODEL_SCOUT}"
+: "${OC_TIMEOUT:=600}"
+: "${OC_LOG_DIR:=${TMPDIR:-/tmp}/oc-agent}"
+: "${OC_BIN:=opencode}"
+
+usage() {
+  cat >&2 <<USAGE
+oc $OC_AGENT_VERSION -- delegate subagent work to opencode
+
+usage: oc <role> <dir> <prompt> [options]
+       oc roles
+       oc --version
+
+roles
+  scout   read-only lookup, \$OC_MODEL_SCOUT, permissions auto-approved
+  review  read-only review, \$OC_MODEL_REVIEW, permissions auto-approved
+  edit    may write files, \$OC_MODEL_EDIT, permissions NOT auto-approved
+
+options
+  --model M      override the model for this run (see \`opencode models\`)
+  --timeout N    give up after N seconds (default \$OC_TIMEOUT, now $OC_TIMEOUT)
+  --continue     continue the previous opencode session in that directory
+  --quiet        print only the result, no trailer on stderr
+
+config
+  $config_file
+USAGE
+  exit 2
+}
+
+case "${1:-}" in
+  -h|--help) usage ;;
+  --version) echo "oc $OC_AGENT_VERSION"; exit 0 ;;
+  roles)
+    printf 'scout   %s (read-only, auto-approved)\n' "$OC_MODEL_SCOUT"
+    printf 'review  %s (read-only, auto-approved)\n' "$OC_MODEL_REVIEW"
+    printf 'edit    %s (may write, not auto-approved)\n' "$OC_MODEL_EDIT"
+    exit 0 ;;
+esac
+
+[ $# -ge 3 ] || usage
+
+role="$1"; dir="$2"; prompt="$3"; shift 3
+
+case "$role" in
+  scout)  model="$OC_MODEL_SCOUT";  auto=1 ;;
+  review) model="$OC_MODEL_REVIEW"; auto=1 ;;
+  edit)   model="$OC_MODEL_EDIT";   auto=0 ;;
+  *) echo "oc: unknown role '$role'" >&2; usage ;;
+esac
+
+timeout_s="$OC_TIMEOUT"
+cont=""
+quiet=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --model)    [ $# -ge 2 ] || usage; model="$2"; shift 2 ;;
+    --timeout)  [ $# -ge 2 ] || usage; timeout_s="$2"; shift 2 ;;
+    --continue) cont="--continue"; shift ;;
+    --quiet)    quiet=1; shift ;;
+    *) echo "oc: unknown option '$1'" >&2; usage ;;
+  esac
+done
+
+command -v "$OC_BIN" >/dev/null 2>&1 || {
+  echo "oc: '$OC_BIN' is not on PATH. Install opencode, or set OC_BIN." >&2
+  exit 127
+}
+[ -d "$dir" ] || { echo "oc: no such directory: $dir" >&2; exit 2; }
+
+mkdir -p "$OC_LOG_DIR"
+log="$OC_LOG_DIR/$role-$(date +%Y%m%d-%H%M%S)-$$.log"
+
+# --auto approves every permission the run asks for. Only the read-only roles
+# get it. An auto-approved writer could push, delete, or force a branch with
+# nobody in the loop, which is exactly the failure this tool must not add.
+args=(run --model "$model" --dir "$dir")
+[ "$auto" = 1 ] && args+=(--auto)
+[ -n "$cont" ] && args+=("$cont")
+
+set +e
+timeout "$timeout_s" "$OC_BIN" "${args[@]}" "$prompt" >"$log" 2>&1
+status=$?
+set -e
+
+if [ "$status" -ne 0 ]; then
+  if [ "$status" -eq 124 ]; then
+    echo "oc: $role run hit the ${timeout_s}s timeout" >&2
+  else
+    echo "oc: $role run failed (exit $status), model $model" >&2
+  fi
+  tail -40 "$log" >&2
+  echo "oc: full log at $log" >&2
+  exit "$status"
+fi
+
+cat "$log"
+[ "$quiet" = 1 ] || echo "oc: $role via $model, log at $log" >&2
