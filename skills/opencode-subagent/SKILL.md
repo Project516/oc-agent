@@ -61,6 +61,15 @@ person, anything that pushes or merges, or a change where you cannot state the
 acceptance check up front. If you cannot write down what "done" looks like,
 opencode cannot hit it either.
 
+## Do not edit a script while a run is executing it
+
+Bash reads a script incrementally, so editing `oc` (or anything it calls) while
+a background run is mid-execution corrupts that run with a syntax error at
+whatever line it had not read yet. The file on disk is fine; the running
+process is not.
+
+If you need to change the tooling, let the in-flight runs finish first.
+
 ## Verify the result
 
 The output is a claim, not a fact. A cheap model reports success on work it
