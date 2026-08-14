@@ -28,7 +28,7 @@ config_file="${OC_AGENT_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/oc-agent/confi
 [ -f "$config_file" ] && . "$config_file"
 
 : "${OC_MODEL_SCOUT:=opencode/deepseek-v4-flash-free}"
-: "${OC_MODEL_REVIEW:=opencode/deepseek-v4-pro}"
+: "${OC_MODEL_REVIEW:=opencode/deepseek-v4-flash-free}"
 : "${OC_MODEL_EDIT:=$OC_MODEL_SCOUT}"
 : "${OC_TIMEOUT:=600}"
 : "${OC_LOG_DIR:=${TMPDIR:-/tmp}/oc-agent}"

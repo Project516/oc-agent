@@ -42,6 +42,10 @@ checkout, so `git pull` is the whole update path.
 | `review` | `$OC_MODEL_REVIEW` | no | auto-approved |
 | `edit` | `$OC_MODEL_EDIT` | yes | **not** auto-approved |
 
+All three default to a free model. `review` exists so you can point it at
+something stronger, not because it ships pointed there: a default that fails
+with `Insufficient balance` is worse than a weaker default that works.
+
 The two read-only roles pass opencode's `--auto`, which approves every
 permission the run asks for. `edit` never does. An auto-approved writer could
 push, delete, or force a branch with nobody in the loop, and a tool for saving

@@ -5,9 +5,13 @@
 # environment variable, which wins over the file for a single run.
 
 # Models per role. Run `opencode models` to see what your account can reach.
-# The defaults assume a free tier for the two cheap roles.
+#
+# All three default to a free model, because a wrapper whose default fails with
+# "Insufficient balance" is a wrapper nobody trusts. Point review at something
+# stronger if your account has credit; that is what the role is for.
 OC_MODEL_SCOUT=opencode/deepseek-v4-flash-free
-OC_MODEL_REVIEW=opencode/deepseek-v4-pro
+OC_MODEL_REVIEW=opencode/deepseek-v4-flash-free
+# OC_MODEL_REVIEW=opencode/deepseek-v4-pro
 # Editing defaults to the scout model. Raise it if the cheap model keeps
 # getting your refactors wrong.
 # OC_MODEL_EDIT=opencode/deepseek-v4-pro
